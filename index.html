@@ -1,0 +1,2937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚨 DisasterReady | Live Emergency Evacuation System</title>
+    
+    <!-- Libraries -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    
+    <style>
+        :root {
+            --primary: #e63946;
+            --primary-dark: #d00000;
+            --secondary: #1d3557;
+            --accent: #457b9d;
+            --success: #2a9d8f;
+            --warning: #e9c46a;
+            --danger: #e76f51;
+            --dark: #264653;
+            --light: #f1faee;
+            --shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+            --radius: 12px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+            color: #333;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* ===== MAIN LAYOUT ===== */
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: 300px 1fr 350px;
+            grid-template-rows: auto 1fr auto;
+            gap: 15px;
+            padding: 15px;
+            height: 100vh;
+            max-width: 1920px;
+            margin: 0 auto;
+        }
+
+        /* ===== HEADER ===== */
+        .dashboard-header {
+            grid-column: 1 / -1;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: var(--radius);
+            padding: 15px 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: var(--shadow);
+            border-left: 6px solid var(--primary);
+            z-index: 1000;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .logo-icon {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            animation: pulse 2s infinite;
+            box-shadow: 0 0 20px rgba(230, 57, 70, 0.5);
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 20px rgba(230, 57, 70, 0.5); }
+            50% { transform: scale(1.05); box-shadow: 0 0 30px rgba(230, 57, 70, 0.8); }
+        }
+
+        .logo-text h1 {
+            color: var(--secondary);
+            font-size: 24px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--secondary), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo-text p {
+            color: var(--accent);
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        /* ===== ALERT BAR ===== */
+        .alert-bar {
+            background: linear-gradient(90deg, var(--danger), #ff6b6b);
+            color: white;
+            padding: 10px 30px;
+            border-radius: var(--radius);
+            margin: 0 15px 15px 15px;
+            animation: alertPulse 2s infinite;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 5px 15px rgba(231, 111, 81, 0.4);
+        }
+
+        @keyframes alertPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        /* ===== SIDEBARS ===== */
+        .sidebar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(0,0,0,0.1);
+        }
+
+        .sidebar-header {
+            background: linear-gradient(135deg, var(--secondary), var(--accent));
+            color: white;
+            padding: 20px;
+            border-bottom: 3px solid var(--primary);
+            position: relative;
+        }
+
+        .sidebar-header h2 {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+        }
+
+        .sidebar-content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* ===== MAP CONTAINER ===== */
+        .map-container {
+            position: relative;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(0,0,0,0.1);
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+            z-index: 1;
+        }
+
+        /* ===== INTERACTIVE CONTROL PANELS ===== */
+        .control-panel {
+            background: white;
+            border-radius: var(--radius);
+            padding: 20px;
+            margin-bottom: 0;
+            border-left: 4px solid var(--primary);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+            transition: var(--transition);
+        }
+
+        .control-panel:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+        }
+
+        .control-panel h3 {
+            color: var(--secondary);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 16px;
+        }
+
+        /* ===== BUTTONS WITH HOVER EFFECTS ===== */
+        .btn {
+            padding: 14px 24px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 5px;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.5);
+            opacity: 0;
+            border-radius: 100%;
+            transform: scale(1, 1) translate(-50%);
+            transform-origin: 50% 50%;
+        }
+
+        .btn:focus:not(:active)::after {
+            animation: ripple 1s ease-out;
+        }
+
+        @keyframes ripple {
+            0% { transform: scale(0, 0); opacity: 0.5; }
+            100% { transform: scale(20, 20); opacity: 0; }
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            box-shadow: 0 4px 15px rgba(230, 57, 70, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(230, 57, 70, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, var(--secondary), #0f1d3a);
+            color: white;
+            box-shadow: 0 4px 15px rgba(29, 53, 87, 0.3);
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(29, 53, 87, 0.4);
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, var(--warning), #d4ac0d);
+            color: #333;
+            box-shadow: 0 4px 15px rgba(233, 196, 106, 0.3);
+        }
+
+        .btn-warning:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(233, 196, 106, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, var(--success), #1a7c6f);
+            color: white;
+            box-shadow: 0 4px 15px rgba(42, 157, 143, 0.3);
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(42, 157, 143, 0.4);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger), #c44536);
+            color: white;
+            box-shadow: 0 4px 15px rgba(231, 111, 81, 0.3);
+        }
+
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(231, 111, 81, 0.4);
+        }
+
+        .btn-sm {
+            padding: 8px 16px;
+            font-size: 13px;
+        }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        /* ===== FORM CONTROLS ===== */
+        .form-control {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: var(--transition);
+            font-family: inherit;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(69, 123, 157, 0.1);
+        }
+
+        /* ===== INTERACTIVE SHELTER CARDS ===== */
+        .shelter-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+            border-left: 4px solid var(--success);
+            transition: var(--transition);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .shelter-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(42, 157, 143, 0.1), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .shelter-card:hover::before {
+            left: 100%;
+        }
+
+        .shelter-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.12);
+        }
+
+        /* ===== REAL-TIME METRICS ===== */
+        .metric-card {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 10px;
+            margin-bottom: 10px;
+            transition: var(--transition);
+            cursor: pointer;
+        }
+
+        .metric-card:hover {
+            background: linear-gradient(135deg, #e9ecef, #dee2e6);
+            transform: translateX(5px);
+        }
+
+        .metric-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: white;
+            margin-right: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .metric-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--secondary);
+            margin-bottom: 5px;
+        }
+
+        .metric-label {
+            font-size: 13px;
+            color: #666;
+        }
+
+        /* ===== MAP CONTROLS OVERLAY ===== */
+        .map-controls-overlay {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(10px);
+        }
+
+        .map-control-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: white;
+            border: 2px solid var(--accent);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: var(--secondary);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .map-control-btn:hover {
+            transform: scale(1.1) rotate(5deg);
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        /* ===== SCENARIO SELECTOR ===== */
+        .scenario-selector {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .scenario-btn {
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .scenario-btn:hover {
+            border-color: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .scenario-btn.active {
+            border-color: var(--primary);
+            background: rgba(230, 57, 70, 0.1);
+            color: var(--primary);
+        }
+
+        /* ===== EMERGENCY MODAL ===== */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: modalSlideIn 0.3s ease;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        @keyframes modalSlideIn {
+            from { opacity: 0; transform: translateY(-30px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* ===== ANIMATIONS ===== */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+
+        .shake {
+            animation: shake 0.5s;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ===== TAGS ===== */
+        .tag {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        .tag-high {
+            background: rgba(230, 57, 70, 0.1);
+            color: var(--primary);
+        }
+
+        .tag-medium {
+            background: rgba(233, 196, 106, 0.1);
+            color: #b68b00;
+        }
+
+        .tag-low {
+            background: rgba(42, 157, 143, 0.1);
+            color: var(--success);
+        }
+
+        /* ===== RESPONSIVE DESIGN ===== */
+        @media (max-width: 1400px) {
+            .dashboard-container {
+                grid-template-columns: 280px 1fr 320px;
+            }
+        }
+
+        @media (max-width: 1200px) {
+            .dashboard-container {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto 1fr auto;
+                height: auto;
+                min-height: 100vh;
+            }
+            
+            .sidebar {
+                display: none;
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 300px;
+                height: 100vh;
+                z-index: 1500;
+            }
+            
+            .mobile-sidebar-toggle {
+                display: block !important;
+            }
+            
+            .sidebar.active {
+                display: flex;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .mobile-controls {
+                display: flex !important;
+            }
+            
+            .map-controls-overlay {
+                display: none !important;
+            }
+        }
+
+        /* ===== SCROLLBAR STYLING ===== */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, var(--accent), var(--secondary));
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+        }
+
+        /* ===== MOBILE CONTROLS ===== */
+        .mobile-controls {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            z-index: 1000;
+            gap: 10px;
+            backdrop-filter: blur(10px);
+        }
+
+        /* ===== LOADING STATES ===== */
+        .loading {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .loading::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: loading 1.5s infinite;
+        }
+
+        @keyframes loading {
+            100% { left: 100%; }
+        }
+
+        /* ===== CUSTOM POPUP STYLES ===== */
+        .custom-popup .leaflet-popup-content-wrapper {
+            border-radius: 12px;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .custom-popup .leaflet-popup-content {
+            margin: 0;
+            min-width: 250px;
+        }
+
+        /* ===== UTILITY CLASSES ===== */
+        .hidden {
+            display: none !important;
+        }
+
+        .visible {
+            display: block !important;
+        }
+
+        .flex {
+            display: flex !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loadingScreen" class="modal-overlay" style="display: flex;">
+        <div style="text-align: center; color: white;">
+            <div class="logo-icon" style="margin: 0 auto 30px; animation: pulse 1s infinite; width: 100px; height: 100px;">
+                <i class="fas fa-person-running"></i>
+            </div>
+            <h1 style="font-size: 36px; margin-bottom: 15px; font-weight: 800;">DisasterReady</h1>
+            <p style="margin-bottom: 30px; font-size: 18px; opacity: 0.9;">Loading Emergency Management System...</p>
+            <div style="width: 300px; height: 6px; background: rgba(255,255,255,0.2); border-radius: 3px; margin: 0 auto; overflow: hidden;">
+                <div id="loadingBar" style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--primary), var(--warning)); border-radius: 3px; transition: width 0.3s;"></div>
+            </div>
+            <p id="loadingText" style="margin-top: 15px; font-size: 14px; opacity: 0.7;">Initializing map...</p>
+        </div>
+    </div>
+
+    <!-- Alert Bar -->
+    <div class="alert-bar" id="alertBar" style="display: none;">
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <i class="fas fa-exclamation-triangle" style="font-size: 24px;"></i>
+            <span id="alertMessage">Emergency Alert: Earthquake detected in your area!</span>
+        </div>
+        <button onclick="dismissAlert()" style="background: none; border: none; color: white; cursor: pointer;">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div class="dashboard-container" id="dashboardContainer" style="display: none;">
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div class="logo">
+                <div class="logo-icon">
+                    <i class="fas fa-person-running"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>DisasterReady Emergency System</h1>
+                    <p>Live Evacuation Routes & Shelter Management</p>
+                </div>
+            </div>
+            
+            <div style="display: flex; align-items: center; gap: 20px;">
+                <div style="display: flex; gap: 15px;">
+                    <div style="text-align: right;">
+                        <div style="font-size: 14px; color: var(--accent); font-weight: 600;">Current Status</div>
+                        <div id="systemStatus" style="font-size: 18px; font-weight: 700; color: var(--success);">OPERATIONAL</div>
+                    </div>
+                    <div style="width: 1px; height: 40px; background: #e0e0e0;"></div>
+                    <div>
+                        <div style="font-size: 14px; color: var(--accent); font-weight: 600;">Last Updated</div>
+                        <div id="lastUpdateTime" style="font-size: 18px; font-weight: 700; color: var(--secondary);">--:--:--</div>
+                    </div>
+                </div>
+                <button class="btn btn-danger" onclick="triggerEmergencyModal()" id="emergencyBtn">
+                    <i class="fas fa-bell"></i> EMERGENCY
+                </button>
+            </div>
+        </header>
+
+        <!-- Left Sidebar - Controls -->
+        <aside class="sidebar left-sidebar" id="leftSidebar">
+            <div class="sidebar-header">
+                <h2><i class="fas fa-sliders-h"></i> Emergency Controls</h2>
+                <button class="mobile-sidebar-toggle" onclick="toggleSidebar('left')" style="display: none; position: absolute; right: 20px; background: none; border: none; color: white; font-size: 20px; cursor: pointer;">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="sidebar-content">
+                <!-- Scenario Control -->
+                <div class="control-panel">
+                    <h3><i class="fas fa-cloud-showers-heavy"></i> Disaster Scenario</h3>
+                    <select class="form-control" id="disasterType" onchange="updateScenario(this.value)">
+                        <option value="earthquake">🌋 Earthquake</option>
+                        <option value="flood">🌊 Flood</option>
+                        <option value="landslide">⛰️ Landslide</option>
+                        <option value="fire">🔥 Fire</option>
+                        <option value="storm">🌀 Storm</option>
+                        <option value="tsunami">🌊 Tsunami</option>
+                    </select>
+                    
+                    <div style="margin-top: 15px;">
+                        <label style="display: block; margin-bottom: 8px; color: var(--secondary); font-weight: 600;">Severity Level</label>
+                        <div class="scenario-selector">
+                            <button class="scenario-btn" onclick="setSeverity('low')" data-severity="low">
+                                <i class="fas fa-thermometer-empty"></i>
+                                Low
+                            </button>
+                            <button class="scenario-btn active" onclick="setSeverity('medium')" data-severity="medium">
+                                <i class="fas fa-thermometer-half"></i>
+                                Medium
+                            </button>
+                            <button class="scenario-btn" onclick="setSeverity('high')" data-severity="high">
+                                <i class="fas fa-thermometer-full"></i>
+                                High
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive Map Controls -->
+                <div class="control-panel">
+                    <h3><i class="fas fa-map-marked-alt"></i> Map Tools</h3>
+                    <div class="btn-group">
+                        <button class="btn btn-primary" onclick="locateUser()" id="locateBtn">
+                            <i class="fas fa-crosshairs"></i> My Location
+                        </button>
+                        <button class="btn btn-secondary" onclick="findNearestShelter()" id="nearestShelterBtn">
+                            <i class="fas fa-house-user"></i> Nearest Shelter
+                        </button>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-warning" onclick="toggleHazardLayer()" id="hazardToggleBtn">
+                            <i class="fas fa-exclamation-triangle"></i> Toggle Hazards
+                        </button>
+                        <button class="btn btn-success" onclick="calculateAllRoutes()" id="allRoutesBtn">
+                            <i class="fas fa-route"></i> All Routes
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Real-time Metrics -->
+                <div class="control-panel">
+                    <h3><i class="fas fa-chart-line"></i> Live Metrics</h3>
+                    <div class="metric-card" onclick="showSheltersList()">
+                        <div class="metric-icon" style="background: linear-gradient(135deg, var(--success), #1a7c6f);">
+                            <i class="fas fa-house-user"></i>
+                        </div>
+                        <div class="metric-content">
+                            <div class="metric-value" id="shelterCount">0</div>
+                            <div class="metric-label">Available Shelters</div>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-card" onclick="showCapacityDetails()">
+                        <div class="metric-icon" style="background: linear-gradient(135deg, var(--primary), var(--primary-dark));">
+                            <i class="fas fa-users"></i>
+                        </div>
+                        <div class="metric-content">
+                            <div class="metric-value" id="capacityCount">0</div>
+                            <div class="metric-label">Total Capacity</div>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-card" onclick="showRoutesList()">
+                        <div class="metric-icon" style="background: linear-gradient(135deg, var(--warning), #d4ac0d);">
+                            <i class="fas fa-route"></i>
+                        </div>
+                        <div class="metric-content">
+                            <div class="metric-value" id="routeCount">0</div>
+                            <div class="metric-label">Active Routes</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Map -->
+        <main class="map-container">
+            <div id="map"></div>
+            
+            <!-- Emergency Quick Panel -->
+            <div style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1000;">
+                <button class="btn btn-danger" onclick="triggerEmergencyModal()" style="box-shadow: 0 10px 30px rgba(230, 57, 70, 0.4);">
+                    <i class="fas fa-bell"></i> EMERGENCY ALERT
+                </button>
+            </div>
+        </main>
+
+        <!-- Right Sidebar - Shelters & Details -->
+        <aside class="sidebar right-sidebar" id="rightSidebar">
+            <div class="sidebar-header">
+                <h2><i class="fas fa-list"></i> Shelters & Resources</h2>
+                <button class="mobile-sidebar-toggle" onclick="toggleSidebar('right')" style="display: none; position: absolute; right: 20px; background: none; border: none; color: white; font-size: 20px; cursor: pointer;">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <div class="sidebar-content">
+                <!-- Interactive Shelter List -->
+                <div class="control-panel">
+                    <h3><i class="fas fa-house-user"></i> Nearby Shelters</h3>
+                    <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                        <input type="text" id="shelterSearch" placeholder="Search shelters..." class="form-control" style="flex: 1;" onkeyup="searchShelters(this.value)">
+                        <button class="btn btn-sm btn-primary" onclick="sortShelters('distance')">
+                            <i class="fas fa-sort-amount-down"></i>
+                        </button>
+                    </div>
+                    <div id="shelterList" style="max-height: 400px; overflow-y: auto;">
+                        <!-- Shelters will be loaded here -->
+                        <div style="text-align: center; padding: 30px; color: #666;">
+                            <i class="fas fa-spinner fa-spin" style="font-size: 24px; margin-bottom: 10px;"></i>
+                            <p>Loading shelters...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resource Management -->
+                <div class="control-panel">
+                    <h3><i class="fas fa-boxes"></i> Resource Status</h3>
+                    <div id="resourceStatus">
+                        <!-- Resources will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Emergency Contacts -->
+                <div class="control-panel">
+                    <h3><i class="fas fa-phone-alt"></i> Emergency Contacts</h3>
+                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+                        <a href="tel:100" class="btn btn-sm btn-danger" style="text-decoration: none; display: flex; align-items: center; justify-content: center;">
+                            <i class="fas fa-shield-alt"></i> Police
+                        </a>
+                        <a href="tel:102" class="btn btn-sm btn-primary" style="text-decoration: none; display: flex; align-items: center; justify-content: center;">
+                            <i class="fas fa-ambulance"></i> Ambulance
+                        </a>
+                        <a href="tel:101" class="btn btn-sm btn-warning" style="text-decoration: none; display: flex; align-items: center; justify-content: center;">
+                            <i class="fas fa-fire-extinguisher"></i> Fire
+                        </a>
+                        <a href="tel:1133" class="btn btn-sm btn-secondary" style="text-decoration: none; display: flex; align-items: center; justify-content: center;">
+                            <i class="fas fa-tornado"></i> Disaster Mgmt
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Mobile Controls -->
+        <div class="mobile-controls">
+            <button class="btn btn-sm btn-primary" onclick="locateUser()">
+                <i class="fas fa-location-crosshairs"></i>
+            </button>
+            <button class="btn btn-sm btn-secondary" onclick="toggleSidebar('left')">
+                <i class="fas fa-sliders-h"></i>
+            </button>
+            <button class="btn btn-sm btn-success" onclick="toggleSidebar('right')">
+                <i class="fas fa-list"></i>
+            </button>
+            <button class="btn btn-sm btn-danger" onclick="triggerEmergencyModal()">
+                <i class="fas fa-bell"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Emergency Modal -->
+    <div id="emergencyModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header" style="background: linear-gradient(135deg, var(--danger), #ff6b6b); color: white; padding: 25px; border-radius: 20px 20px 0 0;">
+                <h2 style="display: flex; align-items: center; gap: 15px; font-size: 24px;">
+                    <i class="fas fa-exclamation-triangle"></i> Emergency Alert
+                </h2>
+                <button class="modal-close" onclick="closeModal('emergencyModal')" style="background: none; border: none; color: white; font-size: 28px; cursor: pointer; position: absolute; right: 25px; top: 25px;">&times;</button>
+            </div>
+            <div class="modal-body" style="padding: 25px;">
+                <div style="text-align: center; margin-bottom: 25px;">
+                    <div style="width: 80px; height: 80px; background: linear-gradient(135deg, var(--danger), #ff6b6b); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 40px; margin: 0 auto 20px; animation: pulse 1s infinite;">
+                        <i class="fas fa-bell"></i>
+                    </div>
+                    <h3 style="color: var(--danger); margin-bottom: 10px; font-size: 20px;">EMERGENCY ALERT</h3>
+                    <p>Please confirm the emergency situation</p>
+                </div>
+                
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: var(--secondary); font-weight: 600;">
+                        <i class="fas fa-exclamation-circle"></i> Emergency Type
+                    </label>
+                    <select class="form-control" id="emergencyType" style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px;">
+                        <option value="earthquake">🌋 Earthquake</option>
+                        <option value="flood">🌊 Flood</option>
+                        <option value="landslide">⛰️ Landslide</option>
+                        <option value="fire">🔥 Fire</option>
+                        <option value="medical">🏥 Medical Emergency</option>
+                        <option value="other">🚨 Other Emergency</option>
+                    </select>
+                </div>
+                
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: var(--secondary); font-weight: 600;">
+                        <i class="fas fa-map-marker-alt"></i> Your Location
+                    </label>
+                    <input type="text" class="form-control" id="emergencyLocation" placeholder="Click to use current location" style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px;" onclick="getUserLocationForEmergency()">
+                </div>
+                
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; color: var(--secondary); font-weight: 600;">
+                        <i class="fas fa-comment"></i> Additional Details
+                    </label>
+                    <textarea class="form-control" id="emergencyDetails" rows="3" placeholder="Describe the emergency situation..." style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; resize: vertical;"></textarea>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 25px;">
+                    <button class="btn btn-secondary" onclick="closeModal('emergencyModal')" style="padding: 15px;">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                    <button class="btn btn-danger" onclick="sendEmergencyAlert()" style="padding: 15px;">
+                        <i class="fas fa-paper-plane"></i> Send Alert
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shelter Details Modal -->
+    <div id="shelterModal" class="modal-overlay">
+        <div class="modal-content">
+            <!-- Shelter details will be loaded here -->
+        </div>
+    </div>
+
+    <!-- Libraries -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+    <script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+    
+    <script>
+        // ============================================
+        // GLOBAL STATE & CONFIGURATION
+        // ============================================
+        const CONFIG = {
+            POKHARA_CENTER: [28.2096, 83.9856],
+            MAP_ZOOM: 13,
+            UPDATE_INTERVAL: 30000
+        };
+
+        let map;
+        let shelters = [];
+        let hazards = [];
+        let routes = [];
+        let currentLocation = null;
+        let disasterScenario = 'earthquake';
+        let severityLevel = 'medium';
+        let userMarker = null;
+        let shelterLayer = L.layerGroup();
+        let hazardLayer = L.layerGroup();
+        let routeLayer = L.layerGroup();
+        let isHazardsVisible = false;
+        let isSatelliteView = false;
+        let baseLayers = {};
+        let activeRouteControls = [];
+        let lastUpdateTime = new Date();
+
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        document.addEventListener('DOMContentLoaded', async function() {
+            // Show loading screen
+            simulateLoading();
+            
+            // Initialize application
+            await initializeApplication();
+            
+            // Set up real-time updates
+            setInterval(updateRealTimeData, CONFIG.UPDATE_INTERVAL);
+            setInterval(updateTime, 1000);
+            
+            // Add keyboard shortcuts
+            setupKeyboardShortcuts();
+            
+            // Show welcome
+            setTimeout(() => {
+                showToast('🚨 DisasterReady System Activated', 'Emergency evacuation system is now operational.', 'success');
+            }, 1000);
+        });
+
+        function simulateLoading() {
+            let progress = 0;
+            const steps = [
+                'Initializing core system...',
+                'Loading emergency shelters...',
+                'Setting up routing system...',
+                'Preparing map interface...',
+                'System ready...'
+            ];
+            
+            // Fast loading simulation
+            const interval = setInterval(() => {
+                progress += 25;
+                document.getElementById('loadingBar').style.width = progress + '%';
+                document.getElementById('loadingText').textContent = steps[progress / 25 - 1];
+                
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        document.getElementById('loadingScreen').style.display = 'none';
+                        document.getElementById('dashboardContainer').style.display = 'grid';
+                    }, 300);
+                }
+            }, 200);
+        }
+
+        async function initializeApplication() {
+            try {
+                // Initialize map with minimal setup first
+                initializeMap();
+                
+                // Load essential data
+                await loadEssentialData();
+                
+                // Set up interactive features
+                setupInteractivity();
+                
+                // Initialize visualizations
+                initializeVisualizations();
+                
+                // Set initial scenario
+                updateScenario('earthquake');
+                
+            } catch (error) {
+                console.error('Initialization error:', error);
+                showToast('⚠️ System initialization failed', 'Some features may be limited.', 'error');
+                loadFallbackData();
+            }
+        }
+
+        // ============================================
+        // FAST MAP INITIALIZATION
+        // ============================================
+        function initializeMap() {
+            // Create minimal map first
+            map = L.map('map', {
+                center: CONFIG.POKHARA_CENTER,
+                zoom: CONFIG.MAP_ZOOM,
+                zoomControl: false,
+                maxZoom: 19,
+                minZoom: 10,
+                tap: true,
+                touchZoom: true,
+                scrollWheelZoom: true,
+                doubleClickZoom: true,
+                boxZoom: true,
+                keyboard: true,
+                dragging: true,
+                preferCanvas: true // Use canvas renderer for better performance
+            });
+
+            // Single tile layer for faster loading
+            const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            });
+
+            osmLayer.addTo(map);
+
+            // Add other layers asynchronously
+            setTimeout(() => {
+                const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: '© Esri',
+                    maxZoom: 19
+                });
+
+                const topographicLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenTopoMap',
+                    maxZoom: 17
+                });
+
+                // Store base layers
+                baseLayers = {
+                    "street": osmLayer,
+                    "satellite": satelliteLayer,
+                    "topographic": topographicLayer
+                };
+
+                // Layer control - positioned to avoid overlap
+                const layerControl = L.control.layers({
+                    "Street Map": osmLayer,
+                    "Satellite": satelliteLayer,
+                    "Topographic": topographicLayer
+                }, {
+                    "Emergency Shelters": shelterLayer,
+                    "Hazard Zones": hazardLayer,
+                    "Evacuation Routes": routeLayer
+                }, {
+                    position: 'topleft',
+                    collapsed: true
+                }).addTo(map);
+            }, 1000);
+
+            // Add custom zoom control to avoid overlap
+            const zoomControl = L.control.zoom({
+                position: 'topright'
+            }).addTo(map);
+
+            // Add scale
+            L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+
+            // Add geocoder with adjusted position
+            const geocoder = L.Control.geocoder({
+                defaultMarkGeocode: false,
+                placeholder: 'Search location...',
+                position: 'topright',
+                collapsed: true
+            }).on('markgeocode', function(e) {
+                const center = e.geocode.center;
+                map.setView(center, 16);
+                addSearchMarker(center, e.geocode.name);
+            }).addTo(map);
+
+            // Add click interaction
+            map.on('click', onMapClick);
+
+            // Initialize layers
+            shelterLayer.addTo(map);
+            hazardLayer.addTo(map);
+            routeLayer.addTo(map);
+
+            // Create user marker with better icon
+            createUserMarker();
+        }
+
+        function createUserMarker() {
+            const userIcon = L.divIcon({
+                className: 'user-marker',
+                html: '<div style="background: linear-gradient(135deg, #ff5722, #ff9800); color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 4px 15px rgba(255, 87, 34, 0.4); border: 3px solid white;"><i class="fas fa-user"></i></div>',
+                iconSize: [40, 40],
+                iconAnchor: [20, 40]
+            });
+
+            userMarker = L.marker(CONFIG.POKHARA_CENTER, {
+                icon: userIcon,
+                draggable: true,
+                zIndexOffset: 1000
+            }).addTo(map);
+
+            userMarker.bindPopup(createUserPopup());
+
+            userMarker.on('dragstart', function() {
+                this.setOpacity(0.7);
+            });
+
+            userMarker.on('dragend', function() {
+                this.setOpacity(1);
+                const latlng = this.getLatLng();
+                showToast('📍 Location updated', `New position: ${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`, 'info');
+                findNearestShelter();
+            });
+
+            userMarker.on('click', function() {
+                this.openPopup();
+            });
+        }
+
+        function createUserPopup() {
+            return `
+                <div style="min-width: 250px; font-family: 'Segoe UI', sans-serif;">
+                    <div style="background: linear-gradient(135deg, #ff5722, #ff9800); color: white; padding: 12px; border-radius: 8px 8px 0 0;">
+                        <i class="fas fa-user"></i>
+                        <strong>YOUR LOCATION</strong>
+                    </div>
+                    <div style="padding: 12px;">
+                        <p style="margin-bottom: 10px;">Drag this marker to set your current position</p>
+                        <p style="font-weight: 600; margin-bottom: 5px;">Actions:</p>
+                        <div style="display: grid; gap: 5px; margin-top: 10px;">
+                            <button onclick="locateUser(true)" style="background: #1d3557; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-size: 13px; font-family: inherit;">
+                                <i class="fas fa-crosshairs"></i> Use GPS Location
+                            </button>
+                            <button onclick="findNearestShelter()" style="background: #2a9d8f; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-size: 13px; font-family: inherit;">
+                                <i class="fas fa-house-user"></i> Find Nearest Shelter
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ============================================
+        // DATA LOADING & MANAGEMENT
+        // ============================================
+        async function loadEssentialData() {
+            try {
+                updateStatus('Loading emergency data...', 'warning');
+                
+                // Load shelters data immediately
+                loadFallbackData();
+                
+                updateDashboard();
+                updateShelterList();
+                updateResourceStatus();
+                
+                showToast('✅ Data loaded successfully', `${shelters.length} shelters available`, 'success');
+                
+            } catch (error) {
+                console.error('Data loading error:', error);
+                throw error;
+            }
+        }
+
+        function loadFallbackData() {
+            const fallbackShelters = [
+                {
+                    id: 1,
+                    name: "Pokhara International Airport",
+                    type: "airport",
+                    capacity: 1500,
+                    operator: "Civil Aviation Authority",
+                    lat: 28.2005,
+                    lon: 83.9820,
+                    contact: "+977 61-400011",
+                    description: "Large open area with facilities, suitable for mass evacuation"
+                },
+                {
+                    id: 2,
+                    name: "Prithvi Narayan Campus",
+                    type: "education",
+                    capacity: 800,
+                    operator: "Tribhuvan University",
+                    lat: 28.2401,
+                    lon: 84.0052,
+                    contact: "+977 61-460049",
+                    description: "Educational institution with multiple buildings and grounds"
+                },
+                {
+                    id: 3,
+                    name: "Fishtail Ground",
+                    type: "open_space",
+                    capacity: 3000,
+                    operator: "Pokhara Municipality",
+                    lat: 28.2280,
+                    lon: 83.9950,
+                    contact: "Local Ward Office",
+                    description: "Large open ground suitable for temporary shelters"
+                },
+                {
+                    id: 4,
+                    name: "Gandaki Hospital Ground",
+                    type: "hospital",
+                    capacity: 500,
+                    operator: "Gandaki Hospital",
+                    lat: 28.2130,
+                    lon: 83.9830,
+                    contact: "+977 61-520000",
+                    description: "Hospital compound with medical facilities"
+                },
+                {
+                    id: 5,
+                    name: "Lakeside Community Center",
+                    type: "community",
+                    capacity: 400,
+                    operator: "Lakeside Ward Office",
+                    lat: 28.2050,
+                    lon: 83.9900,
+                    contact: "+977 61-462345",
+                    description: "Community center with basic amenities"
+                },
+                {
+                    id: 6,
+                    name: "Pokhara Stadium",
+                    type: "sports",
+                    capacity: 2000,
+                    operator: "Sports Council",
+                    lat: 28.2150,
+                    lon: 83.9750,
+                    contact: "+977 61-470000",
+                    description: "Sports stadium with seating and facilities"
+                },
+                {
+                    id: 7,
+                    name: "Bindhyabasini Temple Ground",
+                    type: "religious",
+                    capacity: 600,
+                    operator: "Temple Committee",
+                    lat: 28.2350,
+                    lon: 83.9700,
+                    contact: "Local Committee",
+                    description: "Temple grounds with open space"
+                },
+                {
+                    id: 8,
+                    name: "Mahendra Cave Area",
+                    type: "open_space",
+                    capacity: 700,
+                    operator: "Tourism Board",
+                    lat: 28.2250,
+                    lon: 83.9600,
+                    contact: "+977 61-463000",
+                    description: "Tourist area with parking and open space"
+                }
+            ];
+
+            shelters = [];
+            shelterLayer.clearLayers();
+
+            fallbackShelters.forEach(shelter => {
+                shelters.push(shelter);
+                addShelterToMap(shelter);
+            });
+
+            updateShelterCount(shelters.length);
+            updateTotalCapacity();
+        }
+
+        function addShelterToMap(shelter) {
+            const icon = createShelterIcon(shelter);
+            
+            const marker = L.marker([shelter.lat, shelter.lon], {
+                icon: icon,
+                title: shelter.name,
+                riseOnHover: true
+            });
+            
+            marker.bindPopup(createShelterPopup(shelter));
+            
+            marker.on('click', function(e) {
+                // Center map on shelter
+                map.setView(e.latlng, 16);
+                
+                // Calculate route
+                calculateRouteToShelter(shelter.id);
+                
+                // Show shelter details
+                showShelterDetails(shelter.id);
+            });
+            
+            marker.on('mouseover', function() {
+                this.openPopup();
+            });
+            
+            marker.on('mouseout', function() {
+                this.closePopup();
+            });
+
+            shelterLayer.addLayer(marker);
+        }
+
+        function createShelterIcon(shelter) {
+            const colors = {
+                'airport': '#2a9d8f',
+                'education': '#457b9d',
+                'hospital': '#e63946',
+                'community': '#e9c46a',
+                'open_space': '#2a9d8f',
+                'sports': '#9d4edd',
+                'religious': '#f3722c',
+                'general': '#1d3557'
+            };
+            
+            const icons = {
+                'airport': 'fa-plane',
+                'education': 'fa-school',
+                'hospital': 'fa-hospital',
+                'community': 'fa-home',
+                'open_space': 'fa-mountain',
+                'sports': 'fa-running',
+                'religious': 'fa-church',
+                'general': 'fa-shield-alt'
+            };
+            
+            const color = colors[shelter.type] || '#1d3557';
+            const iconClass = icons[shelter.type] || 'fa-shield-alt';
+            
+            return L.divIcon({
+                className: 'shelter-icon',
+                html: `
+                    <div style="
+                        background: ${color};
+                        color: white;
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 50%;
+                        font-size: 16px;
+                        box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                        border: 3px solid white;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        cursor: pointer;
+                        transition: all 0.3s ease;
+                    ">
+                        <i class="fas ${iconClass}"></i>
+                    </div>
+                `,
+                iconSize: [40, 40],
+                iconAnchor: [20, 40]
+            });
+        }
+
+        function createShelterPopup(shelter) {
+            const userLatLng = userMarker.getLatLng();
+            const distance = calculateDistance(userLatLng, [shelter.lat, shelter.lon]).toFixed(1);
+            
+            return `
+                <div style="min-width: 280px; font-family: 'Segoe UI', sans-serif;">
+                    <div style="background: linear-gradient(135deg, #2a9d8f, #1a7c6f); color: white; padding: 12px; border-radius: 8px 8px 0 0;">
+                        <i class="fas fa-house-user"></i>
+                        <strong>${shelter.name}</strong>
+                    </div>
+                    <div style="padding: 12px;">
+                        <p style="margin-bottom: 5px;"><strong>Type:</strong> ${shelter.type.toUpperCase()}</p>
+                        <p style="margin-bottom: 5px;"><strong>Capacity:</strong> ${shelter.capacity} people</p>
+                        <p style="margin-bottom: 5px;"><strong>Distance:</strong> ${distance} km</p>
+                        <p style="margin-bottom: 5px;"><strong>Contact:</strong> ${shelter.contact}</p>
+                        <hr style="margin: 10px 0; border-color: #eee;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px;">
+                            <button onclick="window.calculateRouteToShelter(${shelter.id})" 
+                                    style="background: #1d3557; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-size: 13px; font-family: inherit;">
+                                <i class="fas fa-route"></i> Route
+                            </button>
+                            <button onclick="window.showShelterDetails(${shelter.id})" 
+                                    style="background: #2a9d8f; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-size: 13px; font-family: inherit;">
+                                <i class="fas fa-info"></i> Details
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ============================================
+        // MAP CONTROLS (Optimized to avoid overlap)
+        // ============================================
+        function createMapControls() {
+            // Create a compact control panel
+            const controlsContainer = document.createElement('div');
+            controlsContainer.className = 'map-controls-overlay';
+            controlsContainer.style.cssText = `
+                position: absolute;
+                top: 20px;
+                right: 20px;
+                z-index: 1000;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                background: rgba(255, 255, 255, 0.95);
+                padding: 12px;
+                border-radius: 12px;
+                box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
+                backdrop-filter: blur(10px);
+            `;
+
+            const controls = [
+                { icon: 'fa-plus', title: 'Zoom In', action: zoomIn },
+                { icon: 'fa-minus', title: 'Zoom Out', action: zoomOut },
+                { icon: 'fa-crosshairs', title: 'My Location', action: locateUser },
+                { icon: 'fa-satellite', title: 'Toggle Satellite', action: toggleSatelliteView },
+                { icon: 'fa-trash', title: 'Clear Routes', action: clearAllRoutes },
+                { icon: 'fa-print', title: 'Print/Save', action: printMap }
+            ];
+
+            controls.forEach(control => {
+                const button = document.createElement('button');
+                button.className = 'map-control-btn';
+                button.innerHTML = `<i class="fas ${control.icon}"></i>`;
+                button.title = control.title;
+                button.style.cssText = `
+                    width: 45px;
+                    height: 45px;
+                    border-radius: 50%;
+                    background: white;
+                    border: 2px solid var(--accent);
+                    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.15);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 18px;
+                    color: var(--secondary);
+                    cursor: pointer;
+                    transition: all 0.3s ease;
+                `;
+                button.addEventListener('mouseenter', () => {
+                    button.style.transform = 'scale(1.1) rotate(5deg)';
+                    button.style.background = 'var(--primary)';
+                    button.style.color = 'white';
+                    button.style.borderColor = 'var(--primary)';
+                });
+                button.addEventListener('mouseleave', () => {
+                    button.style.transform = 'scale(1) rotate(0deg)';
+                    button.style.background = 'white';
+                    button.style.color = 'var(--secondary)';
+                    button.style.borderColor = 'var(--accent)';
+                });
+                button.addEventListener('click', control.action);
+                controlsContainer.appendChild(button);
+            });
+
+            document.querySelector('.map-container').appendChild(controlsContainer);
+        }
+
+        function zoomIn() {
+            map.zoomIn();
+            showToast('🔍 Zoomed in', '', 'info');
+        }
+
+        function zoomOut() {
+            map.zoomOut();
+            showToast('🔍 Zoomed out', '', 'info');
+        }
+
+        function locateUser(fromPopup = false) {
+            if (!navigator.geolocation) {
+                showToast('⚠️ Geolocation not supported', 'Please enable location services in your browser', 'error');
+                return;
+            }
+            
+            updateStatus('Locating your position...', 'info');
+            
+            navigator.geolocation.getCurrentPosition(
+                position => {
+                    const latlng = [position.coords.latitude, position.coords.longitude];
+                    
+                    // Check if within reasonable distance from Pokhara
+                    const distance = calculateDistance(
+                        { lat: latlng[0], lng: latlng[1] },
+                        CONFIG.POKHARA_CENTER
+                    );
+                    
+                    if (distance > 100) {
+                        showToast('You are far from Pokhara', 'Centering on Pokhara instead', 'warning');
+                        map.setView(CONFIG.POKHARA_CENTER, 13);
+                    } else {
+                        userMarker.setLatLng(latlng);
+                        map.setView(latlng, 15);
+                        showToast('📍 Location found', 'Your position has been updated', 'success');
+                        
+                        if (!fromPopup) {
+                            findNearestShelter();
+                        }
+                    }
+                    updateStatus('OPERATIONAL', 'success');
+                },
+                error => {
+                    console.error('Geolocation error:', error);
+                    let message = 'Location access denied';
+                    if (error.code === error.TIMEOUT) {
+                        message = 'Location request timeout';
+                    } else if (error.code === error.POSITION_UNAVAILABLE) {
+                        message = 'Location information unavailable';
+                    }
+                    showToast(message, 'Please click on the map to set your location', 'error');
+                    updateStatus('LOCATION UNAVAILABLE', 'warning');
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 8000,
+                    maximumAge: 0
+                }
+            );
+        }
+
+        function toggleSatelliteView() {
+            if (isSatelliteView) {
+                // Switch to street view
+                map.removeLayer(baseLayers.satellite);
+                baseLayers.street.addTo(map);
+                isSatelliteView = false;
+                showToast('🗺️ Street view', 'Switched to street map', 'info');
+            } else {
+                // Switch to satellite view
+                map.removeLayer(baseLayers.street);
+                baseLayers.satellite.addTo(map);
+                isSatelliteView = true;
+                showToast('🛰️ Satellite view', 'Switched to satellite imagery', 'info');
+            }
+        }
+
+        // ============================================
+        // INTERACTIVE ROUTING SYSTEM
+        // ============================================
+        function calculateRouteToShelter(shelterId) {
+            const shelter = shelters.find(s => s.id === shelterId);
+            if (!shelter || !userMarker) return;
+            
+            // Clear previous routes
+            clearRouteLayers();
+            
+            const startLatLng = userMarker.getLatLng();
+            const endLatLng = L.latLng(shelter.lat, shelter.lon);
+            
+            showToast('🔄 Calculating route', `To ${shelter.name}...`, 'info');
+            
+            // Create routing control with optimized settings
+            const routeControl = L.Routing.control({
+                waypoints: [
+                    startLatLng,
+                    endLatLng
+                ],
+                routeWhileDragging: false,
+                showAlternatives: false,
+                fitSelectedRoutes: true,
+                show: false,
+                lineOptions: {
+                    styles: [
+                        {
+                            color: '#e63946',
+                            weight: 6,
+                            opacity: 0.8,
+                            dashArray: '10, 10'
+                        }
+                    ]
+                },
+                createMarker: function(i, waypoint, n) {
+                    if (i === 0) {
+                        return L.marker(waypoint.latLng, {
+                            icon: L.divIcon({
+                                className: 'route-start',
+                                html: '<div style="background: #ff5722; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 4px 15px rgba(255, 87, 34, 0.4); border: 3px solid white;"><i class="fas fa-user"></i></div>',
+                                iconSize: [40, 40],
+                                iconAnchor: [20, 40]
+                            })
+                        });
+                    }
+                    return L.marker(waypoint.latLng, {
+                        icon: L.divIcon({
+                            className: 'route-end',
+                            html: `<div style="background: #2a9d8f; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 4px 15px rgba(42, 157, 143, 0.4); border: 3px solid white;"><i class="fas ${getShelterFaIcon(shelter.type)}"></i></div>`,
+                            iconSize: [40, 40],
+                            iconAnchor: [20, 40]
+                        })
+                    });
+                },
+                router: L.Routing.osrmv1({
+                    serviceUrl: 'https://router.project-osrm.org/route/v1',
+                    profile: 'driving',
+                    timeout: 5000 // Reduced timeout
+                })
+            }).addTo(map);
+            
+            activeRouteControls.push(routeControl);
+            
+            routeControl.on('routesfound', function(e) {
+                if (e.routes && e.routes.length > 0) {
+                    const route = e.routes[0];
+                    const distance = (route.summary.totalDistance / 1000).toFixed(1);
+                    const time = Math.round(route.summary.totalTime / 60);
+                    
+                    // Add to routes tracking
+                    routes.push({
+                        id: Date.now(),
+                        from: 'Your Location',
+                        to: shelter.name,
+                        distance: distance,
+                        time: time,
+                        shelterId: shelter.id,
+                        control: routeControl
+                    });
+                    
+                    updateRouteCount(routes.length);
+                    
+                    // Show notification
+                    showToast('✅ Route calculated', 
+                        `${distance} km • ${time} minutes to ${shelter.name}`, 
+                        'success');
+                    
+                    // Update UI
+                    highlightShelterInList(shelter.id);
+                }
+            });
+            
+            routeControl.on('routingerror', function(e) {
+                console.error('Routing error:', e);
+                showToast('⚠️ Routing failed', 'Could not calculate route. Try moving the start point.', 'error');
+                // Fallback: Draw straight line
+                drawFallbackRoute(startLatLng, endLatLng, shelter);
+            });
+        }
+
+        function drawFallbackRoute(start, end, shelter) {
+            const fallbackLine = L.polyline([start, end], {
+                color: '#e63946',
+                weight: 3,
+                opacity: 0.6,
+                dashArray: '5, 10'
+            }).addTo(map);
+            
+            routeLayer.addLayer(fallbackLine);
+            
+            const distance = calculateDistance(start, [end.lat, end.lng]).toFixed(1);
+            
+            routes.push({
+                id: Date.now(),
+                from: 'Your Location',
+                to: shelter.name,
+                distance: distance,
+                time: Math.round(distance * 3), // Approximate time
+                shelterId: shelter.id,
+                isFallback: true,
+                line: fallbackLine
+            });
+            
+            updateRouteCount(routes.length);
+            showToast('⚠️ Using approximate route', 'Direct line drawn due to routing service issue', 'warning');
+        }
+
+        function findNearestShelter() {
+            if (!userMarker || shelters.length === 0) {
+                showToast('⚠️ No shelters loaded', 'Please wait for shelters to load', 'warning');
+                return;
+            }
+            
+            const startLatLng = userMarker.getLatLng();
+            let nearestShelter = null;
+            let minDistance = Infinity;
+            
+            shelters.forEach(shelter => {
+                const distance = calculateDistance(startLatLng, [shelter.lat, shelter.lon]);
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    nearestShelter = shelter;
+                }
+            });
+            
+            if (nearestShelter) {
+                calculateRouteToShelter(nearestShelter.id);
+                
+                // Zoom to show both points
+                const bounds = L.latLngBounds([
+                    startLatLng,
+                    [nearestShelter.lat, nearestShelter.lon]
+                ]);
+                map.fitBounds(bounds.pad(0.1));
+                
+                showToast('📍 Nearest shelter found', 
+                    `${nearestShelter.name} (${minDistance.toFixed(1)} km away)`, 
+                    'info');
+            }
+        }
+
+        function calculateAllRoutes() {
+            if (!userMarker || shelters.length === 0) {
+                showToast('⚠️ No shelters available', 'Please load shelters first', 'warning');
+                return;
+            }
+            
+            clearAllRoutes();
+            
+            const startLatLng = userMarker.getLatLng();
+            
+            // Sort shelters by distance and take top 3
+            const nearestShelters = shelters
+                .map(shelter => ({
+                    ...shelter,
+                    distance: calculateDistance(startLatLng, [shelter.lat, shelter.lon])
+                }))
+                .sort((a, b) => a.distance - b.distance)
+                .slice(0, 3);
+            
+            showToast('🔄 Calculating routes', 
+                `${nearestShelters.length} nearest shelters`, 
+                'info');
+            
+            // Calculate routes with delay between each
+            nearestShelters.forEach((shelter, index) => {
+                setTimeout(() => {
+                    calculateRouteToShelter(shelter.id);
+                }, index * 800);
+            });
+        }
+
+        function clearAllRoutes() {
+            clearRouteLayers();
+            routes = [];
+            updateRouteCount(0);
+            
+            // Reset shelter highlights
+            document.querySelectorAll('.shelter-card').forEach(card => {
+                card.style.borderLeft = '4px solid var(--success)';
+            });
+            
+            showToast('🗑️ All routes cleared', 'Click to plan new routes', 'success');
+        }
+
+        function clearRouteLayers() {
+            // Remove route controls
+            activeRouteControls.forEach(control => {
+                if (map.hasControl(control)) {
+                    map.removeControl(control);
+                }
+            });
+            activeRouteControls = [];
+            
+            // Clear route layer
+            routeLayer.clearLayers();
+        }
+
+        // ============================================
+        // INTERACTIVE UI UPDATES
+        // ============================================
+        function updateShelterList(filter = '') {
+            const container = document.getElementById('shelterList');
+            if (!container || shelters.length === 0) return;
+            
+            let filteredShelters = shelters;
+            
+            if (filter) {
+                filteredShelters = shelters.filter(shelter =>
+                    shelter.name.toLowerCase().includes(filter.toLowerCase()) ||
+                    shelter.type.toLowerCase().includes(filter.toLowerCase())
+                );
+            }
+            
+            // Sort by distance to user
+            const userLatLng = userMarker.getLatLng();
+            filteredShelters.sort((a, b) => {
+                const distA = calculateDistance(userLatLng, [a.lat, a.lon]);
+                const distB = calculateDistance(userLatLng, [b.lat, b.lon]);
+                return distA - distB;
+            });
+            
+            // Create HTML for shelters
+            container.innerHTML = '';
+            
+            if (filteredShelters.length === 0) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 30px; color: #666;">
+                        <i class="fas fa-search" style="font-size: 24px; margin-bottom: 10px;"></i>
+                        <p>No shelters found matching "${filter}"</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            filteredShelters.slice(0, 8).forEach(shelter => {
+                const distance = calculateDistance(userLatLng, [shelter.lat, shelter.lon]).toFixed(1);
+                
+                const card = document.createElement('div');
+                card.className = 'shelter-card';
+                card.dataset.shelterId = shelter.id;
+                card.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
+                        <div>
+                            <h4 style="color: var(--secondary); margin: 0 0 5px 0; font-size: 16px;">
+                                <i class="fas ${getShelterFaIcon(shelter.type)}" style="color: ${getShelterColor(shelter.type)};"></i>
+                                ${shelter.name}
+                            </h4>
+                            <p style="color: #666; font-size: 13px; margin: 0;">${shelter.type.toUpperCase()} • ${distance} km away</p>
+                        </div>
+                        <span class="tag ${shelter.capacity > 1000 ? 'tag-high' : shelter.capacity > 500 ? 'tag-medium' : 'tag-low'}" 
+                              style="padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;">
+                            ${shelter.capacity} people
+                        </span>
+                    </div>
+                    <div style="display: flex; gap: 8px; margin-top: 10px;">
+                        <button onclick="event.stopPropagation(); calculateRouteToShelter(${shelter.id})" 
+                                style="flex: 1; background: var(--secondary); color: white; border: none; padding: 8px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                            <i class="fas fa-route"></i> Navigate
+                        </button>
+                        <button onclick="event.stopPropagation(); showShelterDetails(${shelter.id})" 
+                                style="flex: 1; background: var(--accent); color: white; border: none; padding: 8px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600;">
+                            <i class="fas fa-info"></i> Details
+                        </button>
+                    </div>
+                `;
+                
+                // Add click event for the whole card
+                card.addEventListener('click', function(e) {
+                    if (!e.target.closest('button')) {
+                        calculateRouteToShelter(shelter.id);
+                        map.setView([shelter.lat, shelter.lon], 15);
+                    }
+                });
+                
+                container.appendChild(card);
+            });
+        }
+
+        function searchShelters(query) {
+            updateShelterList(query);
+        }
+
+        function sortShelters(criteria) {
+            const userLatLng = userMarker.getLatLng();
+            
+            shelters.sort((a, b) => {
+                if (criteria === 'distance') {
+                    const distA = calculateDistance(userLatLng, [a.lat, a.lon]);
+                    const distB = calculateDistance(userLatLng, [b.lat, b.lon]);
+                    return distA - distB;
+                } else if (criteria === 'capacity') {
+                    return b.capacity - a.capacity;
+                }
+                return 0;
+            });
+            
+            updateShelterList();
+            showToast('🔍 Sorting shelters', `Sorted by ${criteria}`, 'info');
+        }
+
+        function highlightShelterInList(shelterId) {
+            document.querySelectorAll('.shelter-card').forEach(card => {
+                if (card.dataset.shelterId == shelterId) {
+                    card.style.borderLeft = '4px solid var(--primary)';
+                    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                } else {
+                    card.style.borderLeft = '4px solid var(--success)';
+                }
+            });
+        }
+
+        function showShelterDetails(shelterId) {
+            const shelter = shelters.find(s => s.id === shelterId);
+            if (!shelter) return;
+            
+            const userLatLng = userMarker.getLatLng();
+            const distance = calculateDistance(userLatLng, [shelter.lat, shelter.lon]).toFixed(1);
+            
+            const modalContent = `
+                <div style="padding: 25px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h2 style="color: var(--secondary); font-size: 24px;">
+                            <i class="fas ${getShelterFaIcon(shelter.type)}" style="color: ${getShelterColor(shelter.type)};"></i>
+                            ${shelter.name}
+                        </h2>
+                        <button onclick="closeModal('shelterModal')" style="background: none; border: none; font-size: 28px; color: #666; cursor: pointer;">&times;</button>
+                    </div>
+                    
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
+                            <div>
+                                <p style="color: #666; font-size: 13px; margin-bottom: 5px;">Type</p>
+                                <p style="font-weight: 600; color: var(--secondary);">${shelter.type.toUpperCase()}</p>
+                            </div>
+                            <div>
+                                <p style="color: #666; font-size: 13px; margin-bottom: 5px;">Capacity</p>
+                                <p style="font-weight: 600; color: var(--primary);">${shelter.capacity} people</p>
+                            </div>
+                            <div>
+                                <p style="color: #666; font-size: 13px; margin-bottom: 5px;">Distance</p>
+                                <p style="font-weight: 600; color: var(--success);">${distance} km</p>
+                            </div>
+                            <div>
+                                <p style="color: #666; font-size: 13px; margin-bottom: 5px;">Operator</p>
+                                <p style="font-weight: 600; color: var(--secondary);">${shelter.operator}</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-bottom: 20px;">
+                        <h3 style="color: var(--secondary); margin-bottom: 10px; font-size: 18px;">
+                            <i class="fas fa-info-circle"></i> Details
+                        </h3>
+                        <p style="color: #666; line-height: 1.6;">${shelter.description || 'No additional details available.'}</p>
+                    </div>
+                    
+                    <div style="margin-bottom: 20px;">
+                        <h3 style="color: var(--secondary); margin-bottom: 10px; font-size: 18px;">
+                            <i class="fas fa-phone"></i> Contact Information
+                        </h3>
+                        <p style="color: #666;"><strong>Contact:</strong> ${shelter.contact}</p>
+                    </div>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <button onclick="calculateRouteToShelter(${shelter.id}); closeModal('shelterModal')" 
+                                class="btn btn-primary" style="padding: 12px;">
+                            <i class="fas fa-route"></i> Get Directions
+                        </button>
+                        <button onclick="closeModal('shelterModal')" 
+                                class="btn btn-secondary" style="padding: 12px;">
+                            <i class="fas fa-times"></i> Close
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            const modal = document.getElementById('shelterModal');
+            modal.innerHTML = `
+                <div class="modal-content">
+                    ${modalContent}
+                </div>
+            `;
+            modal.style.display = 'flex';
+        }
+
+        // ============================================
+        // MAP TOOLS & CONTROLS
+        // ============================================
+        function toggleHazardLayer() {
+            if (isHazardsVisible) {
+                hazardLayer.clearLayers();
+                isHazardsVisible = false;
+                document.getElementById('hazardToggleBtn').innerHTML = '<i class="fas fa-exclamation-triangle"></i> Show Hazards';
+                showToast('🗺️ Hazards hidden', 'Hazard zones are now hidden', 'info');
+            } else {
+                updateHazardsForScenario(disasterScenario);
+                isHazardsVisible = true;
+                document.getElementById('hazardToggleBtn').innerHTML = '<i class="fas fa-eye-slash"></i> Hide Hazards';
+                showToast('⚠️ Hazards shown', 'Hazard zones are now visible', 'warning');
+            }
+        }
+
+        function printMap() {
+            showToast('📸 Preparing map capture', 'Please wait...', 'info');
+            
+            // Temporarily hide controls
+            const controls = document.querySelectorAll('.map-controls-overlay, .leaflet-control-container');
+            controls.forEach(control => control.style.visibility = 'hidden');
+            
+            html2canvas(document.querySelector('.map-container')).then(canvas => {
+                const link = document.createElement('a');
+                const timestamp = new Date().toISOString().slice(0,19).replace(/[:]/g, '-');
+                link.download = `disasterready-evacuation-${timestamp}.png`;
+                link.href = canvas.toDataURL('image/png', 1.0);
+                link.click();
+                showToast('✅ Map saved', 'Image downloaded successfully', 'success');
+                
+                // Restore controls
+                controls.forEach(control => control.style.visibility = 'visible');
+            }).catch(error => {
+                console.error('Print error:', error);
+                showToast('⚠️ Save failed', 'Could not save map image', 'error');
+                controls.forEach(control => control.style.visibility = 'visible');
+            });
+        }
+
+        // ============================================
+        // SCENARIO MANAGEMENT
+        // ============================================
+        function updateScenario(scenario) {
+            disasterScenario = scenario;
+            
+            // Update UI
+            document.getElementById('disasterType').value = scenario;
+            
+            // Update hazards if visible
+            if (isHazardsVisible) {
+                updateHazardsForScenario(scenario);
+            }
+            
+            // Update recommendations
+            updateRecommendations(scenario);
+            
+            // Show notification
+            showToast('🌋 Scenario updated', 
+                `Now showing ${scenario} emergency response`, 
+                'info');
+        }
+
+        function setSeverity(level) {
+            severityLevel = level;
+            
+            // Update UI buttons
+            document.querySelectorAll('[data-severity]').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.severity === level);
+            });
+            
+            // Update hazard visualization if visible
+            if (isHazardsVisible) {
+                updateHazardsForScenario(disasterScenario);
+            }
+            
+            // Show alert for high severity
+            if (level === 'high') {
+                showAlert(`⚠️ HIGH SEVERITY ALERT: ${disasterScenario.toUpperCase()} DETECTED`);
+            }
+            
+            showToast('⚡ Severity updated', 
+                `Emergency level set to ${level}`, 
+                'warning');
+        }
+
+        function updateHazardsForScenario(scenario) {
+            hazardLayer.clearLayers();
+            
+            const hazardData = generateHazardData(scenario, severityLevel);
+            hazards = hazardData;
+            
+            hazardData.forEach(hazard => {
+                const polygon = L.polygon(hazard.coordinates, {
+                    color: hazard.severity === 'high' ? '#e63946' : 
+                           hazard.severity === 'medium' ? '#e9c46a' : '#2a9d8f',
+                    weight: 3,
+                    fillColor: hazard.severity === 'high' ? '#e63946' : 
+                              hazard.severity === 'medium' ? '#e9c46a' : '#2a9d8f',
+                    fillOpacity: 0.3,
+                    className: 'hazard-zone',
+                    interactive: true
+                });
+                
+                polygon.bindPopup(createHazardPopup(hazard));
+                
+                // Add hover effects
+                polygon.on('mouseover', function() {
+                    this.setStyle({ fillOpacity: 0.5, weight: 4 });
+                });
+                
+                polygon.on('mouseout', function() {
+                    this.setStyle({ fillOpacity: 0.3, weight: 3 });
+                });
+                
+                hazardLayer.addLayer(polygon);
+            });
+        }
+
+        // ============================================
+        // EMERGENCY FEATURES
+        // ============================================
+        function triggerEmergencyModal() {
+            document.getElementById('emergencyModal').style.display = 'flex';
+            document.getElementById('emergencyBtn').classList.add('shake');
+            setTimeout(() => {
+                document.getElementById('emergencyBtn').classList.remove('shake');
+            }, 500);
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+
+        function sendEmergencyAlert() {
+            const type = document.getElementById('emergencyType').value;
+            const location = document.getElementById('emergencyLocation').value;
+            const details = document.getElementById('emergencyDetails').value;
+            
+            if (!location.trim()) {
+                showToast('⚠️ Location required', 'Please specify your location', 'error');
+                return;
+            }
+            
+            // Create emergency marker with proper icon
+            const coords = getCoordinatesFromString(location) || userMarker.getLatLng();
+            const emergencyMarker = L.marker(coords, {
+                icon: L.divIcon({
+                    className: 'emergency-marker',
+                    html: '<div style="background: #e63946; color: white; width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; animation: pulse 1s infinite; box-shadow: 0 0 30px rgba(230, 57, 70, 0.8); border: 3px solid white;"><i class="fas fa-exclamation"></i></div>',
+                    iconSize: [50, 50],
+                    iconAnchor: [25, 50]
+                }),
+                zIndexOffset: 2000
+            }).addTo(map);
+            
+            emergencyMarker.bindPopup(createEmergencyPopup(type, location, details)).openPopup();
+            
+            // Center map on emergency
+            map.setView(coords, 15);
+            
+            // Update emergency status
+            updateEmergencyStatus(type);
+            
+            // Show alert
+            showAlert(`🚨 EMERGENCY: ${type.toUpperCase()} at ${location}`);
+            
+            // Find nearest shelter automatically
+            findNearestShelter();
+            
+            // Close modal
+            closeModal('emergencyModal');
+            
+            // Simulate API call
+            simulateEmergencyAPIcall(type, location, details);
+        }
+
+        function getUserLocationForEmergency() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    position => {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        document.getElementById('emergencyLocation').value = 
+                            `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+                    },
+                    () => {
+                        const center = userMarker.getLatLng();
+                        document.getElementById('emergencyLocation').value = 
+                            `${center.lat.toFixed(4)}, ${center.lng.toFixed(4)}`;
+                    }
+                );
+            }
+        }
+
+        // Note: Phone dialing is handled directly via HTML <a href="tel:"> links in the contact buttons
+
+        // ============================================
+        // INTERACTIVITY & UTILITIES
+        // ============================================
+        function onMapClick(e) {
+            // Create temporary marker with better icon
+            const tempMarker = L.marker(e.latlng, {
+                icon: L.divIcon({
+                    className: 'temp-marker',
+                    html: '<div style="background: #457b9d; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); border: 3px solid white;"><i class="fas fa-map-marker"></i></div>',
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 40]
+                }),
+                zIndexOffset: 500
+            }).addTo(map);
+            
+            const popupContent = `
+                <div style="min-width: 200px; font-family: 'Segoe UI', sans-serif;">
+                    <strong>Selected Location</strong><br>
+                    ${e.latlng.lat.toFixed(6)}, ${e.latlng.lng.toFixed(6)}<br>
+                    <div style="margin-top: 10px; display: grid; gap: 5px;">
+                        <button onclick="setUserLocationHere(${e.latlng.lat}, ${e.latlng.lng})" 
+                                style="background: #1d3557; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-size: 13px; font-family: inherit;">
+                            <i class="fas fa-flag"></i> Set as My Location
+                        </button>
+                        <button onclick="findSheltersNearby(${e.latlng.lat}, ${e.latlng.lng})" 
+                                style="background: #2a9d8f; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-size: 13px; font-family: inherit;">
+                            <i class="fas fa-house-user"></i> Find Nearby Shelters
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            tempMarker.bindPopup(popupContent).openPopup();
+            
+            // Remove marker after 30 seconds
+            setTimeout(() => {
+                if (map.hasLayer(tempMarker)) {
+                    map.removeLayer(tempMarker);
+                }
+            }, 30000);
+        }
+
+        function setUserLocationHere(lat, lng) {
+            userMarker.setLatLng([lat, lng]);
+            map.setView([lat, lng], 15);
+            showToast('📍 Location set', `New position: ${lat.toFixed(4)}, ${lng.toFixed(4)}`, 'info');
+            findNearestShelter();
+        }
+
+        function findSheltersNearby(lat, lng) {
+            const tempLocation = { lat: lat, lng: lng };
+            let nearestShelter = null;
+            let minDistance = Infinity;
+            
+            shelters.forEach(shelter => {
+                const distance = calculateDistance(tempLocation, [shelter.lat, shelter.lon]);
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    nearestShelter = shelter;
+                }
+            });
+            
+            if (nearestShelter) {
+                showToast('📍 Nearest shelter', 
+                    `${nearestShelter.name} (${minDistance.toFixed(1)} km away)`, 
+                    'info');
+                
+                // Center map between points
+                const bounds = L.latLngBounds([
+                    [lat, lng],
+                    [nearestShelter.lat, nearestShelter.lon]
+                ]);
+                map.fitBounds(bounds.pad(0.1));
+            }
+        }
+
+        function addSearchMarker(center, name) {
+            const marker = L.marker(center, {
+                icon: L.divIcon({
+                    html: '<div style="background: #457b9d; color: white; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); border: 3px solid white;"><i class="fas fa-search"></i></div>',
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 40]
+                })
+            }).addTo(map);
+            
+            marker.bindPopup(`<strong>${name}</strong><br>Searched location`).openPopup();
+            
+            // Remove after 10 seconds
+            setTimeout(() => {
+                if (map.hasLayer(marker)) {
+                    map.removeLayer(marker);
+                }
+            }, 10000);
+        }
+
+        function updateNearbyShelters() {
+            // Update distances for all shelters
+            const userLatLng = userMarker.getLatLng();
+            shelters.forEach(shelter => {
+                shelter.distance = calculateDistance(userLatLng, [shelter.lat, shelter.lon]);
+            });
+            
+            // Sort and update list
+            shelters.sort((a, b) => a.distance - b.distance);
+            updateShelterList();
+        }
+
+        // ============================================
+        // UI UPDATES & NOTIFICATIONS
+        // ============================================
+        function updateStatus(message, type = 'info') {
+            const statusElement = document.getElementById('systemStatus');
+            if (statusElement) {
+                statusElement.textContent = message;
+                statusElement.style.color = {
+                    'info': 'var(--accent)',
+                    'success': 'var(--success)',
+                    'warning': 'var(--warning)',
+                    'error': 'var(--danger)'
+                }[type] || 'var(--secondary)';
+            }
+        }
+
+        function showToast(title, message, type = 'info') {
+            // Create toast element
+            const toast = document.createElement('div');
+            toast.className = 'fade-in';
+            toast.style.cssText = `
+                position: fixed;
+                top: 100px;
+                right: 20px;
+                background: white;
+                padding: 15px 20px;
+                border-radius: 10px;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+                z-index: 9999;
+                min-width: 300px;
+                max-width: 400px;
+                border-left: 5px solid ${getNotificationColor(type)};
+                animation: slideInRight 0.3s ease;
+                font-family: inherit;
+            `;
+            
+            toast.innerHTML = `
+                <div style="display: flex; align-items: flex-start; gap: 15px;">
+                    <div style="
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 50%;
+                        background: ${getNotificationColor(type)};
+                        color: white;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 20px;
+                        flex-shrink: 0;
+                    ">
+                        ${getNotificationIcon(type)}
+                    </div>
+                    <div style="flex: 1; min-width: 0;">
+                        <strong style="display: block; margin-bottom: 5px; color: #333; font-size: 14px;">${title}</strong>
+                        <div style="color: #666; font-size: 13px; word-wrap: break-word;">${message}</div>
+                    </div>
+                    <button onclick="this.parentElement.parentElement.remove()" 
+                            style="background: none; border: none; color: #999; cursor: pointer; font-size: 20px; padding: 0; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                        ×
+                    </button>
+                </div>
+            `;
+            
+            document.body.appendChild(toast);
+            
+            // Auto remove
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    toast.style.animation = 'slideOutRight 0.3s ease';
+                    setTimeout(() => toast.remove(), 300);
+                }
+            }, 5000);
+        }
+
+        function showAlert(message) {
+            const alertBar = document.getElementById('alertBar');
+            const alertMessage = document.getElementById('alertMessage');
+            
+            alertMessage.textContent = message;
+            alertBar.style.display = 'flex';
+            
+            // Make emergency button pulse
+            document.getElementById('emergencyBtn').classList.add('shake');
+        }
+
+        function dismissAlert() {
+            document.getElementById('alertBar').style.display = 'none';
+            document.getElementById('emergencyBtn').classList.remove('shake');
+        }
+
+        // ============================================
+        // UTILITY FUNCTIONS
+        // ============================================
+        function calculateDistance(latlng1, latlng2) {
+            const R = 6371; // Earth's radius in km
+            const dLat = (latlng2[0] - latlng1.lat) * Math.PI / 180;
+            const dLon = (latlng2[1] - latlng1.lng) * Math.PI / 180;
+            const a = 
+                Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(latlng1.lat * Math.PI / 180) * Math.cos(latlng2[0] * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+            return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        }
+
+        function getCoordinatesFromString(str) {
+            const parts = str.split(',');
+            if (parts.length === 2) {
+                const lat = parseFloat(parts[0].trim());
+                const lng = parseFloat(parts[1].trim());
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    return [lat, lng];
+                }
+            }
+            return null;
+        }
+
+        function updateTime() {
+            const now = new Date();
+            lastUpdateTime = now;
+            
+            const timeStr = now.toLocaleTimeString('en-US', { 
+                hour12: false,
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            
+            const dateStr = now.toLocaleDateString('en-US', {
+                weekday: 'short',
+                month: 'short',
+                day: 'numeric'
+            });
+            
+            const timeElement = document.getElementById('lastUpdateTime');
+            if (timeElement) {
+                timeElement.textContent = `${dateStr} ${timeStr}`;
+            }
+        }
+
+        function updateShelterCount(count) {
+            const element = document.getElementById('shelterCount');
+            if (element) element.textContent = count;
+        }
+
+        function updateRouteCount(count) {
+            const element = document.getElementById('routeCount');
+            if (element) element.textContent = count;
+        }
+
+        function updateTotalCapacity() {
+            const total = shelters.reduce((sum, shelter) => sum + (shelter.capacity || 0), 0);
+            const element = document.getElementById('capacityCount');
+            if (element) element.textContent = total.toLocaleString();
+        }
+
+        function updateDashboard() {
+            updateShelterCount(shelters.length);
+            updateTotalCapacity();
+            updateRouteCount(routes.length);
+        }
+
+        function getNotificationColor(type) {
+            const colors = {
+                'success': '#2a9d8f',
+                'info': '#457b9d',
+                'warning': '#e9c46a',
+                'error': '#e63946'
+            };
+            return colors[type] || '#457b9d';
+        }
+
+        function getNotificationIcon(type) {
+            const icons = {
+                'success': '✓',
+                'info': 'ℹ',
+                'warning': '⚠',
+                'error': '✗'
+            };
+            return icons[type] || 'ℹ';
+        }
+
+        function getShelterColor(type) {
+            const colors = {
+                'airport': '#2a9d8f',
+                'education': '#457b9d',
+                'hospital': '#e63946',
+                'community': '#e9c46a',
+                'open_space': '#2a9d8f',
+                'sports': '#9d4edd',
+                'religious': '#f3722c',
+                'general': '#1d3557'
+            };
+            return colors[type] || '#1d3557';
+        }
+
+        function getShelterFaIcon(type) {
+            const icons = {
+                'airport': 'fa-plane',
+                'education': 'fa-school',
+                'hospital': 'fa-hospital',
+                'community': 'fa-home',
+                'open_space': 'fa-mountain',
+                'sports': 'fa-running',
+                'religious': 'fa-church',
+                'general': 'fa-shield-alt'
+            };
+            return icons[type] || 'fa-shield-alt';
+        }
+
+        // ============================================
+        // KEYBOARD SHORTCUTS
+        // ============================================
+        function setupKeyboardShortcuts() {
+            document.addEventListener('keydown', function(e) {
+                // Don't trigger shortcuts when typing in inputs
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+                
+                switch(e.key.toLowerCase()) {
+                    case 'l':
+                        if (e.ctrlKey) {
+                            e.preventDefault();
+                            locateUser();
+                        }
+                        break;
+                    case 'n':
+                        if (e.ctrlKey) {
+                            e.preventDefault();
+                            findNearestShelter();
+                        }
+                        break;
+                    case 'r':
+                        if (e.ctrlKey) {
+                            e.preventDefault();
+                            calculateAllRoutes();
+                        }
+                        break;
+                    case 'c':
+                        if (e.ctrlKey) {
+                            e.preventDefault();
+                            clearAllRoutes();
+                        }
+                        break;
+                    case 'e':
+                        if (e.ctrlKey) {
+                            e.preventDefault();
+                            triggerEmergencyModal();
+                        }
+                        break;
+                    case 'escape':
+                        closeModal('emergencyModal');
+                        closeModal('shelterModal');
+                        break;
+                    case '+':
+                    case '=':
+                        if (e.ctrlKey) {
+                            e.preventDefault();
+                            zoomIn();
+                        }
+                        break;
+                    case '-':
+                        if (e.ctrlKey) {
+                            e.preventDefault();
+                            zoomOut();
+                        }
+                        break;
+                }
+            });
+        }
+
+        // ============================================
+        // HELPER FUNCTIONS
+        // ============================================
+        function generateHazardData(scenario, severity) {
+            const baseCoordinates = CONFIG.POKHARA_CENTER;
+            const offset = severity === 'high' ? 0.03 : severity === 'medium' ? 0.02 : 0.01;
+            
+            const scenarios = {
+                earthquake: {
+                    name: 'Earthquake Epicenter',
+                    type: 'seismic',
+                    coordinates: generateCircleCoordinates(baseCoordinates, offset * 2)
+                },
+                flood: {
+                    name: 'Flood Prone Area',
+                    type: 'hydrological',
+                    coordinates: generateRiverCoordinates(baseCoordinates, offset)
+                },
+                landslide: {
+                    name: 'Landslide Zone',
+                    type: 'geological',
+                    coordinates: generateHillCoordinates(baseCoordinates, offset)
+                },
+                fire: {
+                    name: 'Fire Hazard Zone',
+                    type: 'thermal',
+                    coordinates: generateAreaCoordinates(baseCoordinates, offset)
+                }
+            };
+            
+            const scenarioData = scenarios[scenario] || scenarios.earthquake;
+            
+            return [{
+                ...scenarioData,
+                severity: severity,
+                area: 'Pokhara Region',
+                recommendations: getHazardRecommendations(scenario, severity)
+            }];
+        }
+
+        function generateCircleCoordinates(center, radius) {
+            const coordinates = [];
+            const steps = 32;
+            
+            for (let i = 0; i <= steps; i++) {
+                const angle = (i * 2 * Math.PI) / steps;
+                const lat = center[0] + radius * Math.cos(angle);
+                const lng = center[1] + radius * Math.sin(angle);
+                coordinates.push([lat, lng]);
+            }
+            
+            return coordinates;
+        }
+
+        function generateRiverCoordinates(center, offset) {
+            return [
+                [center[0] - offset, center[1] - offset * 2],
+                [center[0] - offset * 0.5, center[1] - offset],
+                [center[0], center[1]],
+                [center[0] + offset * 0.5, center[1] + offset],
+                [center[0] + offset, center[1] + offset * 2],
+                [center[0] + offset * 0.8, center[1] + offset * 1.5],
+                [center[0] + offset * 0.3, center[1] + offset * 0.8],
+                [center[0] - offset * 0.2, center[1] - offset * 0.3]
+            ];
+        }
+
+        function generateHillCoordinates(center, offset) {
+            return [
+                [center[0] - offset, center[1] - offset],
+                [center[0] - offset * 0.8, center[1] + offset],
+                [center[0], center[1] + offset * 1.5],
+                [center[0] + offset * 0.8, center[1] + offset],
+                [center[0] + offset, center[1] - offset],
+                [center[0] + offset * 0.5, center[1] - offset * 0.8],
+                [center[0], center[1] - offset * 1.2],
+                [center[0] - offset * 0.5, center[1] - offset * 0.8]
+            ];
+        }
+
+        function generateAreaCoordinates(center, offset) {
+            return [
+                [center[0] - offset, center[1] - offset],
+                [center[0] - offset, center[1] + offset],
+                [center[0] + offset, center[1] + offset],
+                [center[0] + offset, center[1] - offset]
+            ];
+        }
+
+        function getHazardRecommendations(scenario, severity) {
+            const recommendations = {
+                earthquake: {
+                    low: 'Be prepared, check emergency supplies',
+                    medium: 'Move to open areas, avoid buildings',
+                    high: 'DROP, COVER, HOLD ON. Evacuate if safe'
+                },
+                flood: {
+                    low: 'Monitor water levels, prepare to move',
+                    medium: 'Move to higher ground, avoid rivers',
+                    high: 'EVACUATE IMMEDIATELY to highest ground'
+                },
+                landslide: {
+                    low: 'Avoid steep slopes, monitor soil',
+                    medium: 'Move away from slopes, evacuate if unsafe',
+                    high: 'EVACUATE IMMEDIATELY from slope areas'
+                },
+                fire: {
+                    low: 'Clear vegetation around property',
+                    medium: 'Prepare to evacuate, pack essentials',
+                    high: 'EVACUATE IMMEDIATELY, follow escape routes'
+                }
+            };
+            
+            return recommendations[scenario]?.[severity] || 'Follow local emergency instructions';
+        }
+
+        function createEmergencyPopup(type, location, details) {
+            return `
+                <div style="min-width: 250px; font-family: 'Segoe UI', sans-serif;">
+                    <div style="background: linear-gradient(135deg, #e63946, #ff6b6b); color: white; padding: 12px; border-radius: 8px 8px 0 0;">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <strong>EMERGENCY ALERT</strong>
+                    </div>
+                    <div style="padding: 12px;">
+                        <p style="margin-bottom: 5px;"><strong>Type:</strong> ${type.toUpperCase()}</p>
+                        <p style="margin-bottom: 5px;"><strong>Location:</strong> ${location}</p>
+                        <p style="margin-bottom: 5px;"><strong>Details:</strong> ${details || 'No additional details'}</p>
+                        <p style="margin-bottom: 5px;"><strong>Time:</strong> ${new Date().toLocaleTimeString()}</p>
+                        <hr style="margin: 10px 0; border-color: #eee;">
+                        <p style="font-size: 12px; color: #666;">
+                            <i class="fas fa-lightbulb"></i> Emergency services have been notified
+                        </p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function createHazardPopup(hazard) {
+            return `
+                <div style="min-width: 250px; font-family: 'Segoe UI', sans-serif;">
+                    <div style="background: ${hazard.severity === 'high' ? '#e63946' : hazard.severity === 'medium' ? '#e9c46a' : '#2a9d8f'}; 
+                            color: ${hazard.severity === 'medium' ? '#333' : 'white'}; 
+                            padding: 12px; border-radius: 8px 8px 0 0;">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <strong>${hazard.name}</strong>
+                    </div>
+                    <div style="padding: 12px;">
+                        <p style="margin-bottom: 5px;"><strong>Type:</strong> ${hazard.type}</p>
+                        <p style="margin-bottom: 5px;"><strong>Severity:</strong> ${hazard.severity.toUpperCase()}</p>
+                        <p style="margin-bottom: 5px;"><strong>Risk:</strong> ${hazard.risk || 'Medium'}</p>
+                        <p style="margin-bottom: 5px;"><strong>Area:</strong> ${hazard.area || 'Not specified'}</p>
+                        <hr style="margin: 10px 0; border-color: #eee;">
+                        <p style="margin-bottom: 5px;"><strong>Recommendations:</strong></p>
+                        <p style="font-size: 12px; color: #666;">${hazard.recommendations}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateEmergencyStatus(type) {
+            const statusElement = document.getElementById('systemStatus');
+            if (statusElement) {
+                statusElement.innerHTML = `<span style="color: #e63946;">EMERGENCY: ${type.toUpperCase()}</span>`;
+            }
+        }
+
+        function setupInteractivity() {
+            // Add CSS animations
+            const style = document.createElement('style');
+            style.textContent = `
+                @keyframes slideInRight {
+                    from { transform: translateX(100%); opacity: 0; }
+                    to { transform: translateX(0); opacity: 1; }
+                }
+                
+                @keyframes slideOutRight {
+                    from { transform: translateX(0); opacity: 1; }
+                    to { transform: translateX(100%); opacity: 0; }
+                }
+                
+                @keyframes dash {
+                    to { stroke-dashoffset: -20; }
+                }
+                
+                .animated-route {
+                    animation: dash 1s linear infinite;
+                }
+            `;
+            document.head.appendChild(style);
+            
+            // Setup sidebar toggle
+            window.toggleSidebar = function(side) {
+                const sidebar = document.getElementById(side === 'left' ? 'leftSidebar' : 'rightSidebar');
+                if (sidebar) {
+                    sidebar.classList.toggle('active');
+                }
+            };
+            
+            // Create map controls after initialization
+            setTimeout(createMapControls, 1500);
+        }
+
+        function initializeVisualizations() {
+            updateTime();
+            updateResourceStatus();
+        }
+
+        function updateRealTimeData() {
+            updateShelterList();
+            updateResourceStatus();
+            
+            // Randomly trigger alerts for demo
+            if (Math.random() > 0.7 && severityLevel === 'high') {
+                const alerts = [
+                    'Minor aftershock detected',
+                    'Water levels rising in Seti River',
+                    'Landslide warning issued for hillside areas',
+                    'Fire reported in nearby area'
+                ];
+                const randomAlert = alerts[Math.floor(Math.random() * alerts.length)];
+                showAlert(`⚠️ ALERT: ${randomAlert}`);
+            }
+        }
+
+        function updateResourceStatus() {
+            const container = document.getElementById('resourceStatus');
+            if (!container) return;
+            
+            const resources = [
+                { name: 'Medical Supplies', level: 85, icon: 'fa-prescription-bottle', color: '#2a9d8f' },
+                { name: 'Food Supply', level: 60, icon: 'fa-utensils', color: '#e9c46a' },
+                { name: 'Water Supply', level: 75, icon: 'fa-tint', color: '#457b9d' },
+                { name: 'Blankets', level: 90, icon: 'fa-bed', color: '#1d3557' }
+            ];
+            
+            container.innerHTML = resources.map(resource => `
+                <div class="metric-card" onclick="showResourceDetails('${resource.name}')">
+                    <div class="metric-icon" style="background: ${resource.color};">
+                        <i class="fas ${resource.icon}"></i>
+                    </div>
+                    <div class="metric-content">
+                        <div class="metric-value">${resource.level}%</div>
+                        <div class="metric-label">${resource.name}</div>
+                        <div style="height: 4px; background: #e0e0e0; border-radius: 2px; margin-top: 5px; overflow: hidden;">
+                            <div style="width: ${resource.level}%; height: 100%; background: ${resource.color}; border-radius: 2px;"></div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function showResourceDetails(resourceName) {
+            showToast('📊 Resource Details', `${resourceName} status updated`, 'info');
+        }
+
+        function showSheltersList() {
+            showToast('🏠 Shelters List', 'Showing all available shelters', 'info');
+        }
+
+        function showCapacityDetails() {
+            const totalCapacity = shelters.reduce((sum, s) => sum + s.capacity, 0);
+            showToast('👥 Capacity Details', `Total shelter capacity: ${totalCapacity.toLocaleString()} people`, 'info');
+        }
+
+        function showRoutesList() {
+            showToast('🛣️ Active Routes', `${routes.length} routes currently active`, 'info');
+        }
+
+        function updateRecommendations(scenario) {
+            // Update recommendations based on scenario
+            const recommendations = {
+                earthquake: 'Stay away from buildings, move to open areas',
+                flood: 'Move to higher ground, avoid crossing flooded areas',
+                landslide: 'Move away from slopes and steep terrain',
+                fire: 'Follow evacuation routes, avoid smoke inhalation',
+                storm: 'Seek shelter in sturdy buildings',
+                tsunami: 'Move to high ground immediately'
+            };
+            
+            // Could update a recommendations panel here
+        }
+
+        async function simulateEmergencyAPIcall(type, location, details) {
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    console.log('Emergency API call simulated:', { type, location, details });
+                    showToast('✅ Alert sent', 'Emergency services notified', 'success');
+                    resolve({ success: true, timestamp: new Date() });
+                }, 1000);
+            });
+        }
+
+        // Make functions available globally
+        window.calculateRouteToShelter = calculateRouteToShelter;
+        window.showShelterDetails = showShelterDetails;
+        window.locateUser = locateUser;
+        window.findNearestShelter = findNearestShelter;
+        window.toggleHazardLayer = toggleHazardLayer;
+        window.calculateAllRoutes = calculateAllRoutes;
+        window.clearAllRoutes = clearAllRoutes;
+        window.zoomIn = zoomIn;
+        window.zoomOut = zoomOut;
+        window.toggleSatelliteView = toggleSatelliteView;
+        window.printMap = printMap;
+        window.triggerEmergencyModal = triggerEmergencyModal;
+        window.sendEmergencyAlert = sendEmergencyAlert;
+        window.getUserLocationForEmergency = getUserLocationForEmergency;
+        window.closeModal = closeModal;
+        window.dismissAlert = dismissAlert;
+        window.setSeverity = setSeverity;
+        window.updateScenario = updateScenario;
+        window.searchShelters = searchShelters;
+        window.sortShelters = sortShelters;
+
+        // Initialize when ready
+        window.addEventListener('load', function() {
+            console.log('DisasterReady Emergency System initialized');
+        });
+
+    </script>
+</body>
+</html>
